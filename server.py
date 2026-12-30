@@ -1,6 +1,7 @@
 import json
+import os
 import sqlite3
-from http.server import HTTPServer, SimpleHTTPRequestHandler
+from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 from main import TextToSQLAnalyst
 
 DB_PATH = "real_ecommerce.db"
@@ -64,9 +65,15 @@ class AnalystRequestHandler(SimpleHTTPRequestHandler):
         response_bytes = json.dumps(payload).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
         self.send_header("Content-Length", str(len(response_bytes)))
         self.end_headers()
         self.wfile.write(response_bytes)
+
+    def do_OPTIONS(self):
+        self.send_json({})
 
     def do_GET(self):
         if self.path == "/metadata":
@@ -76,21 +83,29 @@ class AnalystRequestHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         if self.path == "/ask":
-            content_length = int(self.headers.get("Content-Length", 0))
-            body = self.rfile.read(content_length).decode("utf-8")
-            data = json.loads(body)
-            question = data.get("question", "").strip()
+            try:
+                content_length = int(self.headers.get("Content-Length", 0))
+                body = self.rfile.read(content_length).decode("utf-8")
+                data = json.loads(body)
+                question = data.get("question", "").strip()
 
-            if not question:
-                self.send_json({"success": False, "answer": "Please enter a question."})
-                return
+                if not question:
+                    self.send_json({"success": False, "answer": "Please enter a question."}, status=400)
+                    return
 
-            response_data = analyst.ask(question)
-            self.send_json(response_data)
+                response_data = analyst.ask(question)
+                self.send_json(response_data)
+            except Exception as e:
+                self.send_json({"success": False, "answer": f"Server error: {str(e)}"}, status=500)
         else:
             self.send_error(404, "Endpoint not found")
 
 if __name__ == "__main__":
-    server = HTTPServer(("127.0.0.1", 8000), AnalystRequestHandler)
-    print("Executive BI Dashboard running at http://127.0.0.1:8000")
-    server.serve_forever()
+    port = int(os.environ.get("PORT", 8000))
+    server = ThreadingHTTPServer(("0.0.0.0", port), AnalystRequestHandler)
+    print(f"Executive BI Dashboard running on port {port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down server...")
+        server.server_close()

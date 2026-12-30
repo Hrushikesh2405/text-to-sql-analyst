@@ -1,3 +1,5 @@
+const API_BASE = ""; 
+
 const chatForm = document.getElementById("chat-form");
 const questionInput = document.getElementById("question-input");
 const sendBtn = document.getElementById("send-btn");
@@ -15,7 +17,7 @@ function formatINR(num) {
 
 async function loadDashboardMetadata() {
     try {
-        const res = await fetch("/metadata");
+        const res = await fetch(`${API_BASE}/metadata`);
         const data = await res.json();
         const kpis = data.kpis;
 
@@ -227,7 +229,7 @@ async function askQuestion(question) {
     chatFeed.scrollTop = chatFeed.scrollHeight;
 
     try {
-        const response = await fetch("/ask", {
+        const response = await fetch(`${API_BASE}/ask`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ question })
